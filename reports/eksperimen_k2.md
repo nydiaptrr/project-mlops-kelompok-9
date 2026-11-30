@@ -1,6 +1,6 @@
 # Hasil eksperimen K2
 
-Versi data: 7c2ae42a7353, commit: b4723bc
+Versi data: 5bf588c5a949443e021fb7c847d31b27, commit: bb0fe7b
 
 | Run | F1 val | ROC-AUC val | Precision val | Recall val |
 | --- | --- | --- | --- | --- |
@@ -25,3 +25,5 @@ Versi data: 7c2ae42a7353, commit: b4723bc
 | logreg_trial_2 | 0.7177 | 0.8622 | 0.8904 | 0.6011 |
 
 Terbaik (berdasarkan F1 validasi): xgboost_trial_2. Test: F1 0.8076, ROC-AUC 0.9247.
+
+Model dipilih berdasarkan F1 kelas batal pada data validasi, karena data tidak seimbang (sekitar 37% batal) sehingga akurasi saja bisa menyesatkan. F1 menyeimbangkan precision dan recall. ROC-AUC, precision, dan recall dicatat sebagai pendukung.
