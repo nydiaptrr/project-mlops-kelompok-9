@@ -1,7 +1,24 @@
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
-from api.main import app
+
+class DummyModel:
+    """Model tiruan untuk pengujian API."""
+
+    def predict(self, features):
+        return [0]
+
+
+# Muat API dengan model tiruan agar tes tidak membutuhkan
+# file model MLflow yang hanya tersedia di komputer lokal.
+with (
+    patch("mlflow.sklearn.load_model", return_value=DummyModel()),
+    patch("pathlib.Path.exists", return_value=True),
+):
+    from api.main import app
+
 
 client = TestClient(app)
 
