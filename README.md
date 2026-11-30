@@ -23,8 +23,8 @@ Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 
 ## Status Komponen
 
 - [ ] K1 Data dan versioning
-- [ ] K2 Experiment tracking
-- [ ] K3 Model registry
+- [x] K2 Experiment tracking
+- [x] K3 Model registry
 - [ ] K4 Serving dan Docker
 - [ ] K5 CI/CD
 - [x] K6 Monitoring (Data Drift Univariat KS/Chi2 & Multivariat Domain Classifier)
@@ -39,8 +39,7 @@ pip install -r requirements.txt
 dvc remote modify --local storage gdrive_client_id <CLIENT_ID>
 dvc remote modify --local storage gdrive_client_secret <CLIENT_SECRET>
 dvc pull
-python -m src.data.validate
-python -m src.data.split
+dvc repro
 ```
 
 ## Cara Menjalankan Monitoring & Retraining (K6 & K7)
@@ -65,4 +64,5 @@ Rancangan lengkap deteksi pergeseran data, metrik pemicu retraining, dan evaluas
 
 Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.
 
-Kode validasi, pembagian data, dan test data (K1) juga disusun dengan bantuan Claude (asisten AI).
+Kode validasi, pembagian data, test data, dan pipeline DVC (K1) juga disusun dengan bantuan Claude (asisten AI).
+Kode K2 (experiment tracking) dan K3 (model registry) juga disusun dengan bantuan Claude (asisten AI).

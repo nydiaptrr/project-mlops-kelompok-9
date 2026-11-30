@@ -1,0 +1,14 @@
+stages:
+  validate:
+    cmd: python -m src.data.validate
+    deps:
+      - data/hotel_bookings.csv
+      - src/data/validate.py
+  split:
+    cmd: python -m src.data.split
+    deps:
+      - data/hotel_bookings.csv
+      - src/data/split.py
+      - src/data/validate.py
+    outs:
+      - data/processed
