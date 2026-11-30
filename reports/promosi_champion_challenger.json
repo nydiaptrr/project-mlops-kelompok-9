@@ -1,0 +1,26 @@
+{
+  "layak_promosi": false,
+  "rekomendasi": "PERTAHANKAN_CHAMPION: Model penantang gagal memenuhi gerbang tata kelola mutu.",
+  "detail_syarat": [
+    {
+      "kriteria": "Peningkatan AUC di atas margin minimal",
+      "ambang": ">=+0.0100",
+      "aktual": "+0.0050",
+      "lulus": false
+    },
+    {
+      "kriteria": "Tidak ada degradasi segmen melewati batas toleransi",
+      "ambang": "penurunan < 0.02",
+      "aktual": "Aman",
+      "lulus": true
+    },
+    {
+      "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test)",
+      "ambang": "<=0.1",
+      "aktual": "Lewat (skor mentah tidak disediakan)",
+      "lulus": true
+    }
+  ],
+  "champion_auc": 0.8,
+  "challenger_auc": 0.805
+}
