@@ -43,7 +43,7 @@ Detail tujuan model, data latih, metrik evaluasi, keterbatasan, dan risiko bias 
 - [x] K2 Experiment tracking
 - [x] K3 Model registry
 - [ ] K4 Serving dan Docker
-- [ ] K5 CI/CD
+- [x] K5 CI/CD
 - [x] K6 Monitoring (Data Drift Univariat KS/Chi2 & Multivariat Domain Classifier)
 - [x] K7 Retraining (Kebijakan Pemicu Retraining & Evaluasi Champion-Challenger)
 
