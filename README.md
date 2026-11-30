@@ -18,7 +18,7 @@ Klasifikasi biner untuk memprediksi apakah sebuah reservasi akan dibatalkan (`is
 
 ## Dataset
 
-Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 kolom. Sumber unduhan: [Kaggle](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand). Artikel data berlisensi CC BY 4.0. Berkas data akan dilacak dengan DVC dan tidak disimpan di Git.
+Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 kolom. Sumber unduhan: [Kaggle](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand). Artikel data berlisensi CC BY 4.0. Berkas data dilacak dengan DVC dan tidak disimpan di Git.
 
 ## Status Komponen
 
@@ -29,6 +29,19 @@ Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 
 - [ ] K5 CI/CD
 - [x] K6 Monitoring (Data Drift Univariat KS/Chi2 & Multivariat Domain Classifier)
 - [x] K7 Retraining (Kebijakan Pemicu Retraining & Evaluasi Champion-Challenger)
+
+## Cara Menjalankan Data dan Validasi (K1)
+
+Client ID dan client secret diminta ke anggota K1 lewat chat pribadi, jangan ditulis di repo.
+
+```bash
+pip install -r requirements.txt
+dvc remote modify --local storage gdrive_client_id <CLIENT_ID>
+dvc remote modify --local storage gdrive_client_secret <CLIENT_SECRET>
+dvc pull
+python -m src.data.validate
+python -m src.data.split
+```
 
 ## Cara Menjalankan Monitoring & Retraining (K6 & K7)
 
@@ -51,3 +64,5 @@ Rancangan lengkap deteksi pergeseran data, metrik pemicu retraining, dan evaluas
 ## Sumber Bantuan
 
 Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.
+
+Kode validasi, pembagian data, dan test data (K1) juga disusun dengan bantuan Claude (asisten AI).
