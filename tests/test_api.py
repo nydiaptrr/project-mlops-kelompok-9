@@ -1,24 +1,18 @@
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
+# Model tiruan agar pengujian tidak membutuhkan file model MLflow.
+mock_model = MagicMock()
+mock_model.predict.return_value = [0]
 
-class DummyModel:
-    """Model tiruan untuk pengujian API."""
-
-    def predict(self, features):
-        return [0]
-
-
-# Muat API dengan model tiruan agar tes tidak membutuhkan
-# file model MLflow yang hanya tersedia di komputer lokal.
-with (
-    patch("mlflow.sklearn.load_model", return_value=DummyModel()),
-    patch("pathlib.Path.exists", return_value=True),
+# Patch sebelum api.main diimpor karena model dimuat saat import.
+with patch(
+    "mlflow.sklearn.load_model",
+    return_value=mock_model,
 ):
     from api.main import app
-
 
 client = TestClient(app)
 
@@ -65,11 +59,8 @@ def test_predict_endpoint():
 
     result = response.json()
 
-    assert result["prediction"] in [0, 1]
-    assert result["prediction_label"] in [
-        "Canceled",
-        "Not Canceled",
-    ]
+    assert result["prediction"] == 0
+    assert result["prediction_label"] == "Not Canceled"
     assert result["model_name"] == "hotel-cancellation"
     assert result["model_version"] == "1"
 
