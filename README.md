@@ -1,5 +1,7 @@
 # Prediksi Pembatalan Reservasi Hotel (MLOps Kelompok 9)
 
+[![CI](https://github.com/nydiaptrr/project-mlops-kelompok-9/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nydiaptrr/project-mlops-kelompok-9/actions/workflows/ci.yml)
+
 Penerapan Machine Learning Operations (MLOps) untuk Prediksi Pembatalan Reservasi Hotel dengan Pemantauan Data Drift dan Retraining Model.
 
 ## Anggota
@@ -20,13 +22,28 @@ Klasifikasi biner untuk memprediksi apakah sebuah reservasi akan dibatalkan (`is
 
 Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 kolom. Sumber unduhan: [Kaggle](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand). Artikel data berlisensi CC BY 4.0. Berkas data dilacak dengan DVC dan tidak disimpan di Git.
 
+## Arsitektur Pipeline
+
+```mermaid
+flowchart LR
+    DVC["Data & DVC (K1): Google Drive + validate & split"] --> Train["Eksperimen & Tuning (K2): Optuna + MLflow Tracking"]
+    Train --> Registry["Model Registry (K3): @champion & @challenger"]
+    Registry --> Serving["Serving API & Docker (K4): FastAPI /health & /predict"]
+    Serving --> Monitor["Monitoring Drift (K6): KS/Chi2 & Domain Classifier"]
+    Monitor -->|"Drift terdeteksi"| Retrain["Retraining & Evaluasi (K7): v1 vs v2 Promotion"]
+    Retrain --> Registry
+    CI["CI/CD GitHub Actions (K5): ruff + pytest + docker build"] -.-> Serving
+```
+
+Detail tujuan model, data latih, metrik evaluasi, keterbatasan, dan risiko bias terdokumentasi pada [MODEL_CARD.md](MODEL_CARD.md).
+
 ## Status Komponen
 
 - [x] K1 Data dan versioning
 - [x] K2 Experiment tracking
 - [x] K3 Model registry
 - [ ] K4 Serving dan Docker
-- [ ] K5 CI/CD
+- [x] K5 CI/CD
 - [x] K6 Monitoring (Data Drift Univariat KS/Chi2 & Multivariat Domain Classifier)
 - [x] K7 Retraining (Kebijakan Pemicu Retraining & Evaluasi Champion-Challenger)
 
@@ -41,6 +58,25 @@ dvc remote modify --local storage gdrive_client_secret <CLIENT_SECRET>
 dvc pull
 dvc repro
 ```
+
+Jika `dvc pull` gagal dengan error `module 'lib' has no attribute 'GEN_EMAIL'`, jalankan perintah berikut sebelum mengulangi `dvc pull`:
+
+```bash
+python -m pip install --upgrade pyopenssl cryptography
+```
+
+## Cara Menjalankan Pengujian, Lint, dan Docker (K4 & K5)
+
+```bash
+# 1. Menjalankan lint dan seluruh unit test
+ruff check .
+pytest -v
+
+# 2. Menjalankan layanan API menggunakan Docker Compose (setelah git clone & dvc pull)
+docker compose up --build
+```
+
+Setelah container berjalan, API dapat diakses di `http://localhost:8000/health` dan dokumentasi interaktif di `http://localhost:8000/docs`.
 
 ## Cara Menjalankan Monitoring & Retraining (K6 & K7)
 
