@@ -24,10 +24,11 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
 
+from src.data.split import split_data
+from src.data.validate import clean, validate
 from src.features.preprocess import (
     TARGET,
     buat_preprocessor,
@@ -39,13 +40,9 @@ EKSPERIMEN = "hotel-cancellation"
 
 
 def bagi_data(df):
-    """Referensi 2015-2016 dibagi 70/15/15. Ganti dengan fungsi K1 bila sudah ada."""
-    ref = df[df["arrival_date_year"] <= 2016]
-    train, sisa = train_test_split(
-        ref, test_size=0.30, stratify=ref[TARGET], random_state=SEED)
-    val, test = train_test_split(
-        sisa, test_size=0.50, stratify=sisa[TARGET], random_state=SEED)
-    return train, val, test
+    """Bersihkan, validasi, lalu pakai pembagian data tetap dari K1."""
+    bagian = split_data(validate(clean(df)))
+    return bagian["train"], bagian["val"], bagian["test"]
 
 
 def info_versi(path):
@@ -139,6 +136,7 @@ def main():
 
     split = bagi_data(pd.read_csv(args.data))
     versi = info_versi(args.data)
+    print("Jumlah baris train/val/test:", [len(b) for b in split], flush=True)
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment(EKSPERIMEN)
     optuna.logging.set_verbosity(optuna.logging.WARNING)
