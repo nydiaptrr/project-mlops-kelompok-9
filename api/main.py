@@ -96,7 +96,7 @@ def predict(data: PredictionInput):
     logger.info(
         json.dumps(
             {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),  # noqa: UP017
                 "input": input_data,
                 "output": result,
                 "model_version": MODEL_VERSION,
