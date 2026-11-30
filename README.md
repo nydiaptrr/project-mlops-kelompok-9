@@ -22,7 +22,7 @@ Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 
 
 ## Status Komponen
 
-- [ ] K1 Data dan versioning
+- [x] K1 Data dan versioning
 - [x] K2 Experiment tracking
 - [x] K3 Model registry
 - [ ] K4 Serving dan Docker
