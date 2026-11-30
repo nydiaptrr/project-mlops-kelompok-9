@@ -13,3 +13,4 @@ evidently
 pytest
 ruff
 joblib
+httpx
