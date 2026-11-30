@@ -7,11 +7,13 @@ Disusun oleh: NIM 123450053 (Khazanatil Ilmi)
 """
 
 from __future__ import annotations
-import os
+
 import json
+import os
+
 import numpy as np
 import pandas as pd
-from scipy.stats import ks_2samp, chi2_contingency
+from scipy.stats import chi2_contingency, ks_2samp
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import cross_val_score
 from sklearn.preprocessing import OrdinalEncoder

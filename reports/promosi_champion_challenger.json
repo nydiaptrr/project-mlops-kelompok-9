@@ -5,8 +5,8 @@
     {
       "kriteria": "Peningkatan AUC di atas margin minimal",
       "ambang": ">=+0.0100",
-      "aktual": "+0.0050",
-      "lulus": false
+      "aktual": "+0.0210",
+      "lulus": true
     },
     {
       "kriteria": "Tidak ada degradasi segmen melewati batas toleransi",
@@ -17,10 +17,10 @@
     {
       "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test)",
       "ambang": "<=0.1",
-      "aktual": "Lewat (skor mentah tidak disediakan)",
-      "lulus": true
+      "aktual": "0.3225",
+      "lulus": false
     }
   ],
-  "champion_auc": 0.8,
-  "challenger_auc": 0.805
+  "champion_auc": 0.9790243047733475,
+  "challenger_auc": 1.0
 }

@@ -6,10 +6,12 @@ Disusun oleh: NIM 123450053 (Khazanatil Ilmi)
 """
 
 from __future__ import annotations
-import os
+
 import json
-from scipy.stats import ks_2samp
+import os
+
 import numpy as np
+from scipy.stats import ks_2samp
 
 
 class RetrainPolicy:
@@ -40,8 +42,8 @@ class RetrainPolicy:
         if status == "PIPELINE_ANOMALY":
             return (
                 False,
-                "Retraining DITOLAK: Terdeteksi anomali pipeline pada 1 fitur. "
-                "Perbaiki skema/data ingestion terlebih dahulu."
+                ("Retraining DITOLAK: Terdeteksi anomali pipeline pada 1 fitur. "
+                "Perbaiki skema/data ingestion terlebih dahulu.")
             )
 
         # Kasus 2: Degradasi performa model di data aktual
@@ -57,8 +59,8 @@ class RetrainPolicy:
         if status == "POPULATION_DRIFT":
             return (
                 True,
-                f"Retraining DIPICU: Terdeteksi pergeseran populasi pada {drift_summary.get('jumlah_fitur_bergeser')} fitur "
-                f"dengan Domain Classifier AUC = {drift_summary.get('domain_classifier_auc', 0.5):.4f}."
+                (f"Retraining DIPICU: Terdeteksi pergeseran populasi pada {drift_summary.get('jumlah_fitur_bergeser')} fitur "
+                f"dengan Domain Classifier AUC = {drift_summary.get('domain_classifier_auc', 0.5):.4f}.")
             )
 
         return (False, "Kondisi stabil. Tidak memerlukan retraining.")

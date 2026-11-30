@@ -8,9 +8,11 @@ Cara penggunaan:
 """
 
 from __future__ import annotations
+
 import argparse
-import sys
 import os
+import sys
+
 import numpy as np
 import pandas as pd
 

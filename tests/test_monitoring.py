@@ -4,10 +4,8 @@ Unit tests untuk komponen pemantauan data drift dan retraining (K6 & K7).
 NIM: 123450053
 """
 
-import pytest
-import numpy as np
-import pandas as pd
 from src.monitoring.drift_detector import HotelDriftDetector
+from src.monitoring.retrain_pipeline import AutomatedRetrainPipeline
 from src.monitoring.retrain_policy import RetrainPolicy
 from src.monitoring.run_monitoring import create_mock_data
 
@@ -68,3 +66,14 @@ def test_champion_challenger_promotion_logic():
     chall_lose = {"auc": 0.805, "segment_auc": {"Online TA": 0.81}}
     res_lose = policy.evaluate_promotion(champ, chall_lose, output_dir="reports")
     assert res_lose["layak_promosi"] is False
+
+
+def test_automated_retrain_pipeline():
+    ref_df = create_mock_data(n_samples=400, drift=False, seed=42)
+    curr_df = create_mock_data(n_samples=400, drift=True, seed=99)
+
+    pipeline = AutomatedRetrainPipeline(models_dir="models", reports_dir="reports")
+    hasil = pipeline.run(ref_df, curr_df)
+
+    assert "drift_summary" in hasil
+    assert "pemicu_retraining" in hasil
