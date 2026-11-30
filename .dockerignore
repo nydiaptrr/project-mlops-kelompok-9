@@ -1,0 +1,7 @@
+
+.dvc/
+.git/
+__pycache__/
+*.pyc
+.venv/
+prediction.log
