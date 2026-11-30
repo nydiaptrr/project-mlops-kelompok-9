@@ -39,8 +39,7 @@ pip install -r requirements.txt
 dvc remote modify --local storage gdrive_client_id <CLIENT_ID>
 dvc remote modify --local storage gdrive_client_secret <CLIENT_SECRET>
 dvc pull
-python -m src.data.validate
-python -m src.data.split
+dvc repro
 ```
 
 ## Cara Menjalankan Monitoring & Retraining (K6 & K7)
@@ -65,4 +64,4 @@ Rancangan lengkap deteksi pergeseran data, metrik pemicu retraining, dan evaluas
 
 Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.
 
-Kode validasi, pembagian data, dan test data (K1) juga disusun dengan bantuan Claude (asisten AI).
+Kode validasi, pembagian data, test data, dan pipeline DVC (K1) juga disusun dengan bantuan Claude (asisten AI).
