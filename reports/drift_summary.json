@@ -1,0 +1,19 @@
+{
+  "status": "POPULATION_DRIFT",
+  "domain_classifier_auc": 0.8188,
+  "jumlah_fitur_diuji": 12,
+  "jumlah_fitur_bergeser": 3,
+  "fitur_bergeser": [
+    "market_segment",
+    "adr",
+    "lead_time"
+  ],
+  "rekomendasi": "Terdeteksi 3 fitur bergeser bersamaan: market_segment, adr, lead_time. Domain classifier AUC = 0.8188. Pola konsisten dengan pergeseran populasi nyata (covariate drift). Pemicu retraining disarankan.",
+  "top_drift_factors": {
+    "adr": 0.5966242587881525,
+    "lead_time": 0.1667488554304839,
+    "market_segment": 0.06798488070426602,
+    "stays_in_week_nights": 0.04005094054314299,
+    "stays_in_weekend_nights": 0.035175372766996844
+  }
+}
