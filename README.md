@@ -23,8 +23,8 @@ Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 
 ## Status Komponen
 
 - [ ] K1 Data dan versioning
-- [ ] K2 Experiment tracking
-- [ ] K3 Model registry
+- [x] K2 Experiment tracking
+- [x] K3 Model registry
 - [ ] K4 Serving dan Docker
 - [ ] K5 CI/CD
 - [x] K6 Monitoring (Data Drift Univariat KS/Chi2 & Multivariat Domain Classifier)
@@ -65,3 +65,4 @@ Rancangan lengkap deteksi pergeseran data, metrik pemicu retraining, dan evaluas
 Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.
 
 Kode validasi, pembagian data, test data, dan pipeline DVC (K1) juga disusun dengan bantuan Claude (asisten AI).
+Kode K2 (experiment tracking) dan K3 (model registry) juga disusun dengan bantuan Claude (asisten AI).
