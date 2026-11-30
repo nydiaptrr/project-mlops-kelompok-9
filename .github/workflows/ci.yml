@@ -3,9 +3,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "123450018"
+
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   test:
@@ -32,3 +36,15 @@ jobs:
       - name: Run tests
         run: |
           pytest
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t hotel-cancellation-api .
