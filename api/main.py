@@ -1,7 +1,7 @@
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import mlflow
@@ -96,7 +96,7 @@ def predict(data: PredictionInput):
     logger.info(
         json.dumps(
             {
-                "timestamp": datetime.now(UTC).isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
                 "input": input_data,
                 "output": result,
                 "model_version": MODEL_VERSION,
