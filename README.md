@@ -32,8 +32,19 @@ Hotel Booking Demand (Antonio, de Almeida, & Nunes, 2019), 119.390 baris dan 32 
 
 ## Cara menjalankan
 
-Diisi setelah K1 sampai K4 selesai.
+Data dan validasi (K1). Client ID dan client secret diminta ke anggota K1 lewat chat pribadi, jangan ditulis di repo.
+
+```bash
+pip install -r requirements.txt
+dvc remote modify --local storage gdrive_client_id <CLIENT_ID>
+dvc remote modify --local storage gdrive_client_secret <CLIENT_SECRET>
+dvc pull
+python -m src.data.validate
+python -m src.data.split
+```
 
 ## Sumber bantuan
 
 Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan Claude (AI assistant dari Anthropic).
+
+Kode validasi, pembagian data, dan test data (K1) juga disusun dengan bantuan Claude.
