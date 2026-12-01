@@ -1,6 +1,7 @@
 
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,13 +31,24 @@ MODEL_PATH = (
     / "artifacts"
 )
 
-# Memuat model
-if not MODEL_PATH.exists():
-    raise FileNotFoundError(
-        f"Model tidak ditemukan di: {MODEL_PATH}"
-    )
 
-model = mlflow.sklearn.load_model(str(MODEL_PATH))
+def load_model():
+    """Memuat model asli dari MLflow."""
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Model tidak ditemukan di: {MODEL_PATH}"
+        )
+
+    return mlflow.sklearn.load_model(str(MODEL_PATH))
+
+
+# Saat CI, model tiruan dipasang oleh tests/test_api.py.
+# Saat aplikasi normal, model asli wajib tersedia.
+model = None
+
+if os.getenv("CI") != "true":
+    model = load_model()
+
 
 # Logging prediksi
 LOG_PATH = BASE_DIR / "api" / "prediction.log"
@@ -69,6 +81,9 @@ def health_check():
 
 @app.post("/predict")
 def predict(data: PredictionInput):
+    if model is None:
+        raise RuntimeError("Model belum berhasil dimuat.")
+
     input_data = data.model_dump()
 
     features = pd.DataFrame([input_data])
