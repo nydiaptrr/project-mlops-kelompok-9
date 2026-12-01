@@ -7,12 +7,19 @@ from fastapi.testclient import TestClient
 mock_model = MagicMock()
 mock_model.predict.return_value = [0]
 
-# Patch sebelum api.main diimpor karena model dimuat saat import.
+# Patch loader sebelum api.main diimpor.
 with patch(
     "mlflow.sklearn.load_model",
     return_value=mock_model,
 ):
     from api.main import app
+
+# Pasang model tiruan secara langsung.
+# Ini diperlukan karena GitHub Actions menggunakan CI=true,
+# sehingga api.main tidak memuat model asli.
+import api.main as api_main
+
+api_main.model = mock_model
 
 client = TestClient(app)
 
