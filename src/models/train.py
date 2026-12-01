@@ -3,7 +3,6 @@
 Jalankan dari root repo:  python -m src.models.train
 """
 import argparse
-import hashlib
 import subprocess
 
 import matplotlib
@@ -15,6 +14,7 @@ import mlflow
 import mlflow.sklearn
 import optuna
 import pandas as pd
+import yaml
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -27,8 +27,6 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
 
-from src.data.split import split_data
-from src.data.validate import clean, validate
 from src.features.preprocess import (
     TARGET,
     buat_preprocessor,
@@ -39,21 +37,21 @@ SEED = 42
 EKSPERIMEN = "hotel-cancellation"
 
 
-def bagi_data(df):
-    """Bersihkan, validasi, lalu pakai pembagian data tetap dari K1."""
-    bagian = split_data(validate(clean(df)))
-    return bagian["train"], bagian["val"], bagian["test"]
+def baca_split(folder):
+    """Baca train, val, dan test hasil K1 (buat dulu dengan: dvc repro)."""
+    return tuple(pd.read_csv(f"{folder}/{n}.csv") for n in ("train", "val", "test"))
 
 
-def info_versi(path):
-    with open(path, "rb") as f:
-        data_hash = hashlib.sha256(f.read()).hexdigest()[:12]
+def info_versi(berkas_dvc):
+    """Versi data diambil dari md5 yang dicatat DVC."""
+    with open(berkas_dvc, encoding="utf-8") as f:
+        data_md5 = yaml.safe_load(f)["outs"][0]["md5"]
     try:
         commit = subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"], text=True).strip()
     except (OSError, subprocess.CalledProcessError):
         commit = "unknown"
-    return {"data_version": data_hash, "git_commit": commit}
+    return {"data_version": data_md5, "git_commit": commit}
 
 
 def buat_model(nama, params):
@@ -99,7 +97,7 @@ def jalankan_run(run_name, nama, params, split, versi, buang=(), nested=False):
         metrik = {**hitung_metrik(model, x_train, train[TARGET], "train"),
                   **hitung_metrik(model, x_val, val[TARGET], "val")}
         mlflow.log_params({"algoritma": nama, "dibuang": ",".join(buang) or "-",
-                           "seed": SEED, **params})
+                           "seed": SEED, "data_md5": versi["data_version"], **params})
         mlflow.log_metrics(metrik)
         mlflow.set_tags(versi)
         gambar = ConfusionMatrixDisplay.from_estimator(model, x_val, val[TARGET])
@@ -130,12 +128,13 @@ def tulis_laporan(hasil, terbaik, metrik_test, versi):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="data/hotel_bookings.csv")
+    parser.add_argument("--data", default="data/processed")
+    parser.add_argument("--dvc", default="data/hotel_bookings.csv.dvc")
     parser.add_argument("--trials", type=int, default=5)
     args = parser.parse_args()
 
-    split = bagi_data(pd.read_csv(args.data))
-    versi = info_versi(args.data)
+    split = baca_split(args.data)
+    versi = info_versi(args.dvc)
     print("Jumlah baris train/val/test:", [len(b) for b in split], flush=True)
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment(EKSPERIMEN)
