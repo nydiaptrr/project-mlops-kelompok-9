@@ -3,9 +3,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "123450018"
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   test:
@@ -25,13 +28,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run lint (auto-fix)
+      - name: Run lint
         run: |
-          ruff check . --fix
           ruff check .
 
       - name: Run tests
-        run: pytest
+        run: |
+          pytest
 
   docker-build:
     runs-on: ubuntu-latest
@@ -42,4 +45,5 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build -t hotel-cancellation-api .
+        run: |
+          docker build -t hotel-cancellation-api .

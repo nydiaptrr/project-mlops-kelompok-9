@@ -3,7 +3,7 @@ numpy
 scikit-learn
 xgboost
 matplotlib
-mlflow
+mlflow==3.18.0
 dvc[gdrive]
 optuna
 fastapi
