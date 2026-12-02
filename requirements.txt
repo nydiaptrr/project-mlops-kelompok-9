@@ -1,17 +1,29 @@
+
+# Data processing
 pandas
 numpy
+
+# Machine Learning
 scikit-learn
 xgboost
+joblib
+
+# Visualization
 matplotlib
+
+# MLOps
 mlflow==3.18.0
 dvc[gdrive]
 optuna
+evidently
+pandera
+
+# API Serving
 fastapi
 uvicorn
 pydantic
-evidently
+
+# Testing and Code Quality
 pytest
-ruff
-joblib
 httpx
-pandera
+ruff
