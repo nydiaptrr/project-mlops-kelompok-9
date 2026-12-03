@@ -96,6 +96,15 @@ python -m pytest tests/test_monitoring.py -v
 Rancangan lengkap deteksi pergeseran data, metrik pemicu retraining, dan evaluasi promosi model dapat dibaca pada dokumen:  
 [src/monitoring/RANCANGAN_K6_K7.md](src/monitoring/RANCANGAN_K6_K7.md)
 
+## Perbandingan Model v1 vs v2 (Evaluasi Holdout Agustus 2017)
+
+| Model | F1 | ROC-AUC |
+| --- | --- | --- |
+| v1 (`@champion` awal) | 0.5395 | 0.7620 |
+| v2 (`retrain_v2_k7`) | 0.5705 | 0.8219 |
+
+Run MLflow `v2` tercatat pada experiment `hotel-cancellation` (`sqlite:///mlflow.db`) dengan `run_id`: `80d93792fa75410ea929a793dff6c9de` (lihat di MLflow UI: `http://127.0.0.1:5000/#/experiments/1/runs/80d93792fa75410ea929a793dff6c9de` setelah menjalankan `mlflow ui --backend-store-uri sqlite:///mlflow.db`).
+
 ## Sumber Bantuan
 
 Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.

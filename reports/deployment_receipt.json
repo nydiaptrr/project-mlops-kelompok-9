@@ -7,8 +7,8 @@
   "auc_sesudah": 0.8219,
   "mlflow": {
     "status": "registered",
-    "run_id": "5d8e22be47484f97a738ef5c29f6bc17",
-    "model_version": "5",
+    "run_id": "80d93792fa75410ea929a793dff6c9de",
+    "model_version": "6",
     "alias": "@champion"
   }
 }

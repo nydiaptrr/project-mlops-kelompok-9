@@ -15,16 +15,18 @@
       "lulus": true
     },
     {
-      "kriteria": "Tidak ada degradasi segmen melewati batas toleransi",
+      "kriteria": "Evaluasi segmen pasar (catatan, bukan gerbang)",
       "ambang": "penurunan < 0.02",
-      "aktual": "Catatan: Corporate (-0.1579)",
-      "lulus": true
+      "aktual": "Memburuk: Corporate (-0.1579)",
+      "lulus": false,
+      "info": true
     },
     {
-      "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test)",
+      "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test, catatan)",
       "ambang": "<=0.1",
       "aktual": "0.1686",
-      "lulus": true
+      "lulus": false,
+      "info": true
     }
   ],
   "champion_auc": 0.7620358684092099,

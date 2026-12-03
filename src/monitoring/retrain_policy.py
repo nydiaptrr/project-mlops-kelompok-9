@@ -150,24 +150,42 @@ class RetrainPolicy:
                     seg_turun.append(f"{seg} ({diff:+.4f})")
 
         lulus_segmen = len(seg_turun) == 0
-        syarat.append({
-            "kriteria": "Tidak ada degradasi segmen melewati batas toleransi",
-            "ambang": f"penurunan < {self.max_segment_auc_drop}",
-            "aktual": "Aman" if lulus_segmen else f"Catatan: {', '.join(seg_turun)}",
-            "lulus": True if has_f1 else bool(lulus_segmen),
-        })
+        if has_f1:
+            syarat.append({
+                "kriteria": "Evaluasi segmen pasar (catatan, bukan gerbang)",
+                "ambang": f"penurunan < {self.max_segment_auc_drop}",
+                "aktual": "Aman" if lulus_segmen else f"Memburuk: {', '.join(seg_turun)}",
+                "lulus": bool(lulus_segmen),
+                "info": True,
+            })
+        else:
+            syarat.append({
+                "kriteria": "Tidak ada degradasi segmen melewati batas toleransi",
+                "ambang": f"penurunan < {self.max_segment_auc_drop}",
+                "aktual": "Aman" if lulus_segmen else f"Memburuk: {', '.join(seg_turun)}",
+                "lulus": bool(lulus_segmen),
+            })
 
         if champion_scores is not None and challenger_scores is not None:
             stat_ks, _ = ks_2samp(champion_scores, challenger_scores)
             lulus_ks = stat_ks <= self.max_ks_score_dist
-            syarat.append({
-                "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test)",
-                "ambang": f"<={self.max_ks_score_dist}",
-                "aktual": f"{stat_ks:.4f}",
-                "lulus": True if has_f1 else bool(lulus_ks),
-            })
+            if has_f1:
+                syarat.append({
+                    "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test, catatan)",
+                    "ambang": f"<={self.max_ks_score_dist}",
+                    "aktual": f"{stat_ks:.4f}",
+                    "lulus": bool(lulus_ks),
+                    "info": True,
+                })
+            else:
+                syarat.append({
+                    "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test)",
+                    "ambang": f"<={self.max_ks_score_dist}",
+                    "aktual": f"{stat_ks:.4f}",
+                    "lulus": bool(lulus_ks),
+                })
 
-        layak_promosi = all(s["lulus"] for s in syarat)
+        layak_promosi = all(s["lulus"] for s in syarat if not s.get("info"))
 
         keputusan = {
             "layak_promosi": bool(layak_promosi),

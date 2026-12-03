@@ -18,5 +18,25 @@
     "lead_time": 0.1838,
     "customer_type": 0.1126,
     "market_segment": 0.0977
+  },
+  "model_performance": {
+    "status": "ok",
+    "model_uri": "models:/hotel-cancellation@champion",
+    "champion_version": "1",
+    "referensi": {
+      "f1": 0.936,
+      "roc_auc": 0.9922,
+      "precision": 0.9545,
+      "recall": 0.9181,
+      "n_samples": 55012
+    },
+    "batch_baru": {
+      "f1": 0.6575,
+      "roc_auc": 0.8246,
+      "precision": 0.7748,
+      "recall": 0.5711,
+      "n_samples": 35696
+    },
+    "f1_drop": 0.2784
   }
 }

@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 import joblib
 import pandas as pd
@@ -67,22 +68,39 @@ class AutomatedRetrainPipeline:
         return pipe
 
     def _load_champion_from_mlflow(self):
-        """Memuat model @champion dari MLflow Model Registry jika tersedia."""
+        """Memuat model @champion dari MLflow Model Registry atau mlruns/*/models/*/artifacts."""
         if not self.use_mlflow:
             return None, None
-        try:
-            import mlflow
-            import mlflow.sklearn
-            from mlflow import MlflowClient
-            from mlflow.exceptions import MlflowException
 
-            mlflow.set_tracking_uri(self.tracking_uri)
-            client = MlflowClient()
+        import mlflow
+        import mlflow.sklearn
+        from mlflow import MlflowClient
+        from mlflow.exceptions import MlflowException
+
+        mlflow.set_tracking_uri(self.tracking_uri)
+        client = MlflowClient()
+        try:
             mv = client.get_model_version_by_alias(NAMA_MODEL, "champion")
+        except (MlflowException, OSError, ValueError, RuntimeError) as exc:
+            raise RuntimeError(
+                f"Gagal menemukan alias @champion pada model '{NAMA_MODEL}' di MLflow ({self.tracking_uri}): {exc}"
+            ) from exc
+
+        try:
             model = mlflow.sklearn.load_model(f"models:/{NAMA_MODEL}@champion")
             return model, mv.version
-        except (MlflowException, OSError, ValueError, RuntimeError):
-            return None, None
+        except (MlflowException, OSError, ValueError, RuntimeError) as load_err:
+            # Fallback portabel lintas komputer: cari di mlruns/*/models/<model_id>/artifacts
+            model_id = (mv.source or "").split("/")[-1]
+            kandidat = list(Path("mlruns").glob(f"*/models/{model_id}/artifacts")) if model_id else []
+            if not kandidat:
+                kandidat = sorted(Path("mlruns").glob("*/models/*/artifacts"))
+            for path in kandidat:
+                if (path / "MLmodel").exists():
+                    return mlflow.sklearn.load_model(str(path)), mv.version
+            raise RuntimeError(
+                f"Model @champion (versi {mv.version}) gagal dimuat dari MLflow maupun mlruns/*/models/*/artifacts: {load_err}"
+            ) from load_err
 
     def _log_and_register_v2(
         self,
@@ -188,6 +206,28 @@ class AutomatedRetrainPipeline:
             curr_metrics, _ = self._evaluasi_model(champion_model, new_work, target_col)
             base_f1 = base_metrics["f1"]
             curr_f1 = curr_metrics["f1"]
+            drift_summary["model_performance"] = {
+                "status": "ok",
+                "model_uri": f"models:/{NAMA_MODEL}@champion",
+                "champion_version": str(champ_ver),
+                "referensi": {
+                    "f1": round(base_metrics["f1"], 4),
+                    "roc_auc": round(base_metrics["auc"], 4),
+                    "precision": round(base_metrics["precision"], 4),
+                    "recall": round(base_metrics["recall"], 4),
+                    "n_samples": len(ref_work),
+                },
+                "batch_baru": {
+                    "f1": round(curr_metrics["f1"], 4),
+                    "roc_auc": round(curr_metrics["auc"], 4),
+                    "precision": round(curr_metrics["precision"], 4),
+                    "recall": round(curr_metrics["recall"], 4),
+                    "n_samples": len(new_work),
+                },
+                "f1_drop": round(base_metrics["f1"] - curr_metrics["f1"], 4),
+            }
+            with open(os.path.join(self.reports_dir, "drift_summary.json"), "w", encoding="utf-8") as f:
+                json.dump(drift_summary, f, indent=2)
 
         should_retrain, reason = self.policy.should_trigger_retraining(
             drift_summary, current_perf=curr_f1, baseline_perf=base_f1
