@@ -24,12 +24,12 @@ def test_drift_detector_no_drift():
     assert "p_terkoreksi" in df_hasil.columns
 
 
-def test_drift_detector_with_drift():
+def test_drift_detector_with_drift(tmp_path):
     ref_df = create_mock_data(n_samples=800, drift=False, seed=42)
     curr_df = create_mock_data(n_samples=800, drift=True, seed=99)
 
     detector = HotelDriftDetector()
-    summary = detector.analyze_drift(ref_df, curr_df, output_dir="reports")
+    summary = detector.analyze_drift(ref_df, curr_df, output_dir=str(tmp_path))
 
     assert summary["status"] in ["POPULATION_DRIFT", "PIPELINE_ANOMALY"]
     assert summary["jumlah_fitur_diuji"] > 0
@@ -53,26 +53,30 @@ def test_retrain_policy_trigger():
     assert should_retrain
 
 
-def test_champion_challenger_promotion_logic():
+def test_champion_challenger_promotion_logic(tmp_path):
     policy = RetrainPolicy(min_auc_gain=0.01)
 
     # Challenger unggul
     champ = {"auc": 0.80, "segment_auc": {"Online TA": 0.81}}
     chall_win = {"auc": 0.83, "segment_auc": {"Online TA": 0.82}}
-    res_win = policy.evaluate_promotion(champ, chall_win, output_dir="reports")
+    res_win = policy.evaluate_promotion(champ, chall_win, output_dir=str(tmp_path))
     assert res_win["layak_promosi"] is True
 
     # Challenger kalah
     chall_lose = {"auc": 0.805, "segment_auc": {"Online TA": 0.81}}
-    res_lose = policy.evaluate_promotion(champ, chall_lose, output_dir="reports")
+    res_lose = policy.evaluate_promotion(champ, chall_lose, output_dir=str(tmp_path))
     assert res_lose["layak_promosi"] is False
 
 
-def test_automated_retrain_pipeline():
+def test_automated_retrain_pipeline(tmp_path):
     ref_df = create_mock_data(n_samples=400, drift=False, seed=42)
     curr_df = create_mock_data(n_samples=400, drift=True, seed=99)
 
-    pipeline = AutomatedRetrainPipeline(models_dir="models", reports_dir="reports")
+    pipeline = AutomatedRetrainPipeline(
+        models_dir=str(tmp_path / "models"),
+        reports_dir=str(tmp_path / "reports"),
+        use_mlflow=False,
+    )
     hasil = pipeline.run(ref_df, curr_df)
 
     assert "drift_summary" in hasil
