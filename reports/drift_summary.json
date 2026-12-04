@@ -22,13 +22,12 @@
   "model_performance": {
     "status": "ok",
     "model_uri": "models:/hotel-cancellation@champion",
-    "champion_version": "1",
     "referensi": {
-      "f1": 0.936,
-      "roc_auc": 0.9922,
-      "precision": 0.9545,
-      "recall": 0.9181,
-      "n_samples": 55012
+      "f1": 0.813,
+      "roc_auc": 0.9264,
+      "precision": 0.8616,
+      "recall": 0.7696,
+      "n_samples": 11789
     },
     "batch_baru": {
       "f1": 0.6575,
@@ -37,6 +36,6 @@
       "recall": 0.5711,
       "n_samples": 35696
     },
-    "f1_drop": 0.2784
+    "f1_drop": 0.1555
   }
 }

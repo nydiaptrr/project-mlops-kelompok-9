@@ -90,16 +90,15 @@ class AutomatedRetrainPipeline:
             model = mlflow.sklearn.load_model(f"models:/{NAMA_MODEL}@champion")
             return model, mv.version
         except (MlflowException, OSError, ValueError, RuntimeError) as load_err:
-            # Fallback portabel lintas komputer: cari di mlruns/*/models/<model_id>/artifacts
+            # Fallback portabel lintas komputer: hanya cari folder model_id spesifik milik @champion
             model_id = (mv.source or "").split("/")[-1]
             kandidat = list(Path("mlruns").glob(f"*/models/{model_id}/artifacts")) if model_id else []
-            if not kandidat:
-                kandidat = sorted(Path("mlruns").glob("*/models/*/artifacts"))
             for path in kandidat:
                 if (path / "MLmodel").exists():
                     return mlflow.sklearn.load_model(str(path)), mv.version
             raise RuntimeError(
-                f"Model @champion (versi {mv.version}) gagal dimuat dari MLflow maupun mlruns/*/models/*/artifacts: {load_err}"
+                f"Model @champion (versi {mv.version}, model_id={model_id}) gagal dimuat dari MLflow "
+                f"maupun mlruns/*/models/{model_id}/artifacts: {load_err}"
             ) from load_err
 
     def _log_and_register_v2(
