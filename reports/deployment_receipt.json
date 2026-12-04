@@ -1,0 +1,14 @@
+{
+  "status": "PROMOTED",
+  "model_path": "models\\model_champion.joblib",
+  "f1_sebelum": 0.5395,
+  "f1_sesudah": 0.5705,
+  "auc_sebelum": 0.762,
+  "auc_sesudah": 0.8219,
+  "mlflow": {
+    "status": "registered",
+    "run_id": "80d93792fa75410ea929a793dff6c9de",
+    "model_version": "6",
+    "alias": "@champion"
+  }
+}

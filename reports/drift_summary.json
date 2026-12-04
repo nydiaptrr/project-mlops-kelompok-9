@@ -1,19 +1,41 @@
 {
   "status": "POPULATION_DRIFT",
-  "domain_classifier_auc": 0.8188,
-  "jumlah_fitur_diuji": 12,
+  "domain_classifier_auc": 0.7285,
+  "max_psi": 0.1214,
+  "mean_psi": 0.025,
+  "jumlah_fitur_diuji": 16,
   "jumlah_fitur_bergeser": 3,
+  "persentase_fitur_bergeser": 0.1875,
   "fitur_bergeser": [
-    "market_segment",
     "adr",
-    "lead_time"
+    "customer_type",
+    "market_segment"
   ],
-  "rekomendasi": "Terdeteksi 3 fitur bergeser bersamaan: market_segment, adr, lead_time. Domain classifier AUC = 0.8188. Pola konsisten dengan pergeseran populasi nyata (covariate drift). Pemicu retraining disarankan.",
+  "rekomendasi": "Terdeteksi 3/16 fitur (18.8%) bergeser (max PSI = 0.1214, Domain classifier AUC = 0.7285). Pemicu retraining disarankan.",
   "top_drift_factors": {
-    "adr": 0.5966242587881525,
-    "lead_time": 0.1667488554304839,
-    "market_segment": 0.06798488070426602,
-    "stays_in_week_nights": 0.04005094054314299,
-    "stays_in_weekend_nights": 0.035175372766996844
+    "adr": 0.2324,
+    "previous_cancellations": 0.193,
+    "lead_time": 0.1838,
+    "customer_type": 0.1126,
+    "market_segment": 0.0977
+  },
+  "model_performance": {
+    "status": "ok",
+    "model_uri": "models:/hotel-cancellation@champion",
+    "referensi": {
+      "f1": 0.813,
+      "roc_auc": 0.9264,
+      "precision": 0.8616,
+      "recall": 0.7696,
+      "n_samples": 11789
+    },
+    "batch_baru": {
+      "f1": 0.6575,
+      "roc_auc": 0.8246,
+      "precision": 0.7748,
+      "recall": 0.5711,
+      "n_samples": 35696
+    },
+    "f1_drop": 0.1555
   }
 }

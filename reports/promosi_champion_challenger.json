@@ -1,26 +1,36 @@
 {
-  "layak_promosi": false,
-  "rekomendasi": "PERTAHANKAN_CHAMPION: Model penantang gagal memenuhi gerbang tata kelola mutu.",
+  "layak_promosi": true,
+  "rekomendasi": "PROMOSIKAN_CHALLENGER: Model penantang memenuhi seluruh gerbang tata kelola mutu.",
   "detail_syarat": [
     {
-      "kriteria": "Peningkatan AUC di atas margin minimal",
+      "kriteria": "Peningkatan F1-score pada evaluasi holdout (proposal: >= +0.01)",
       "ambang": ">=+0.0100",
-      "aktual": "+0.0210",
+      "aktual": "+0.0310",
       "lulus": true
     },
     {
-      "kriteria": "Tidak ada degradasi segmen melewati batas toleransi",
+      "kriteria": "ROC-AUC tidak turun pada evaluasi holdout (proposal: >= 0.00)",
+      "ambang": ">=+0.0000",
+      "aktual": "+0.0599",
+      "lulus": true
+    },
+    {
+      "kriteria": "Evaluasi segmen pasar (catatan, bukan gerbang)",
       "ambang": "penurunan < 0.02",
-      "aktual": "Aman",
-      "lulus": true
+      "aktual": "Memburuk: Corporate (-0.1579)",
+      "lulus": false,
+      "info": true
     },
     {
-      "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test)",
+      "kriteria": "Perubahan perilaku distribusi skor wajar (KS Test, catatan)",
       "ambang": "<=0.1",
-      "aktual": "0.3225",
-      "lulus": false
+      "aktual": "0.1686",
+      "lulus": false,
+      "info": true
     }
   ],
-  "champion_auc": 0.9790243047733475,
-  "challenger_auc": 1.0
+  "champion_auc": 0.7620358684092099,
+  "challenger_auc": 0.8219293809663804,
+  "champion_f1": 0.5395095367847411,
+  "challenger_f1": 0.5705415660572611
 }

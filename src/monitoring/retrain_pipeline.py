@@ -1,6 +1,6 @@
 """
 retrain_pipeline.py
-Pipeline Otomatis Pelatihan Ulang Model (Automated Retraining Pipeline)
+Pipeline Otomatis Pelatihan Ulang Model (Automated Retraining Pipeline - K7)
 untuk Prediksi Pembatalan Reservasi Hotel.
 
 Disusun oleh: NIM 123450053 (Khazanatil Ilmi)
@@ -12,78 +12,225 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 import joblib
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.pipeline import Pipeline
+from xgboost import XGBClassifier
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from src.monitoring.drift_detector import (
-    DEFAULT_KATEGORIK,
-    DEFAULT_NUMERIK,
-    HotelDriftDetector,
-)
+from src.features.preprocess import TARGET, buat_preprocessor, siapkan_fitur
+from src.monitoring.drift_detector import HotelDriftDetector
 from src.monitoring.retrain_policy import RetrainPolicy
-from src.monitoring.run_monitoring import create_mock_data
+
+EKSPERIMEN = "hotel-cancellation"
+NAMA_MODEL = "hotel-cancellation"
 
 
 class AutomatedRetrainPipeline:
     """Mengotomatisasi siklus pemantauan drift, pelatihan ulang, dan promosi model."""
 
-    def __init__(self, models_dir: str = "models", reports_dir: str = "reports"):
+    def __init__(
+        self,
+        models_dir: str = "models",
+        reports_dir: str = "reports",
+        tracking_uri: str = "sqlite:///mlflow.db",
+        use_mlflow: bool = True,
+    ):
         self.models_dir = models_dir
         self.reports_dir = reports_dir
+        self.tracking_uri = tracking_uri
+        self.use_mlflow = use_mlflow
         os.makedirs(models_dir, exist_ok=True)
         os.makedirs(reports_dir, exist_ok=True)
         self.detector = HotelDriftDetector()
         self.policy = RetrainPolicy()
-        self.features = DEFAULT_NUMERIK + DEFAULT_KATEGORIK
 
-    def preprocess_data(
-        self, df: pd.DataFrame, encoder: OrdinalEncoder | None = None
-    ) -> tuple[pd.DataFrame, OrdinalEncoder]:
-        """Preproses fitur numerik dan kategorik."""
-        X = df[[col for col in self.features if col in df.columns]].copy()
-        kat_cols = [c for c in DEFAULT_KATEGORIK if c in X.columns]
-        num_cols = [c for c in DEFAULT_NUMERIK if c in X.columns]
-
-        # Imputasi numerik
-        for c in num_cols:
-            X[c] = X[c].fillna(X[c].median())
-
-        # Encoding kategorik
-        if encoder is None:
-            encoder = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
-            X[kat_cols] = encoder.fit_transform(X[kat_cols].astype(str))
-        else:
-            X[kat_cols] = encoder.transform(X[kat_cols].astype(str))
-
-        return X, encoder
-
-    def train_model(self, X_train: pd.DataFrame, y_train: pd.Series, seed: int = 42) -> RandomForestClassifier:
-        """Melatih model klasifikasi pembatalan hotel."""
-        clf = RandomForestClassifier(
-            n_estimators=100,
-            max_depth=8,
+    def train_pipeline_model(
+        self, df_train: pd.DataFrame, target_col: str = TARGET, seed: int = 42
+    ) -> Pipeline:
+        """Melatih Pipeline (preprocessor K2/K3 + XGBClassifier)."""
+        x_train = siapkan_fitur(df_train)
+        y_train = df_train[target_col].astype(int)
+        clf = XGBClassifier(
+            n_estimators=300,
+            max_depth=6,
+            learning_rate=0.1,
             random_state=seed,
             n_jobs=-1,
+            eval_metric="logloss",
         )
-        clf.fit(X_train, y_train)
-        return clf
+        pipe = Pipeline([("prep", buat_preprocessor(x_train)), ("model", clf)])
+        pipe.fit(x_train, y_train)
+        return pipe
+
+    def _load_champion_from_mlflow(self):
+        """Memuat model @champion dari MLflow Model Registry atau mlruns/*/models/*/artifacts."""
+        if not self.use_mlflow:
+            return None, None
+
+        import mlflow
+        import mlflow.sklearn
+        from mlflow import MlflowClient
+        from mlflow.exceptions import MlflowException
+
+        mlflow.set_tracking_uri(self.tracking_uri)
+        client = MlflowClient()
+        try:
+            mv = client.get_model_version_by_alias(NAMA_MODEL, "champion")
+        except (MlflowException, OSError, ValueError, RuntimeError) as exc:
+            raise RuntimeError(
+                f"Gagal menemukan alias @champion pada model '{NAMA_MODEL}' di MLflow ({self.tracking_uri}): {exc}"
+            ) from exc
+
+        try:
+            model = mlflow.sklearn.load_model(f"models:/{NAMA_MODEL}@champion")
+            return model, mv.version
+        except (MlflowException, OSError, ValueError, RuntimeError) as load_err:
+            # Fallback portabel lintas komputer: hanya cari folder model_id spesifik milik @champion
+            model_id = (mv.source or "").split("/")[-1]
+            kandidat = list(Path("mlruns").glob(f"*/models/{model_id}/artifacts")) if model_id else []
+            for path in kandidat:
+                if (path / "MLmodel").exists():
+                    return mlflow.sklearn.load_model(str(path)), mv.version
+            raise RuntimeError(
+                f"Model @champion (versi {mv.version}, model_id={model_id}) gagal dimuat dari MLflow "
+                f"maupun mlruns/*/models/{model_id}/artifacts: {load_err}"
+            ) from load_err
+
+    def _log_and_register_v2(
+        self,
+        challenger_model: Pipeline,
+        eval_metrics: dict,
+        layak_promosi: bool,
+    ) -> dict:
+        """Mencatat model v2 ke MLflow dan memperbarui alias @champion/@challenger."""
+        if not self.use_mlflow:
+            return {"status": "mlflow_disabled"}
+        try:
+            import mlflow
+            import mlflow.sklearn
+            from mlflow import MlflowClient
+            from mlflow.exceptions import MlflowException
+
+            mlflow.set_tracking_uri(self.tracking_uri)
+            mlflow.set_experiment(EKSPERIMEN)
+            with mlflow.start_run(run_name="retrain_v2_k7") as run:
+                mlflow.log_params({"algoritma": "xgboost", "tahap": "retraining_k7"})
+                mlflow.log_metrics({
+                    "holdout_f1": eval_metrics["f1"],
+                    "holdout_roc_auc": eval_metrics["auc"],
+                    "holdout_precision": eval_metrics["precision"],
+                    "holdout_recall": eval_metrics["recall"],
+                })
+                mlflow.set_tags({"model_version": "v2", "lolos_promosi": str(layak_promosi)})
+                mlflow.sklearn.log_model(
+                    challenger_model, name="model", serialization_format="cloudpickle"
+                )
+                run_id = run.info.run_id
+
+            client = MlflowClient()
+            versi = mlflow.register_model(f"runs:/{run_id}/model", NAMA_MODEL)
+            alias_baru = "champion" if layak_promosi else "challenger"
+            client.set_registered_model_alias(NAMA_MODEL, alias_baru, versi.version)
+            return {
+                "status": "registered",
+                "run_id": run_id,
+                "model_version": str(versi.version),
+                "alias": f"@{alias_baru}",
+            }
+        except (MlflowException, OSError, ValueError, RuntimeError) as exc:
+            return {"status": "mlflow_error", "detail": str(exc)}
+
+    @staticmethod
+    def _evaluasi_model(model, df_eval: pd.DataFrame, target_col: str = TARGET) -> tuple[dict, object]:
+        """Menghitung metrik F1, ROC-AUC, precision, recall, dan segmen pada data holdout."""
+        x_eval = siapkan_fitur(df_eval)
+        y_eval = df_eval[target_col].astype(int)
+        prob = model.predict_proba(x_eval)[:, 1]
+        pred = (prob >= 0.5).astype(int)
+
+        metrics = {
+            "f1": float(f1_score(y_eval, pred)),
+            "auc": float(roc_auc_score(y_eval, prob)),
+            "precision": float(precision_score(y_eval, pred)),
+            "recall": float(recall_score(y_eval, pred)),
+            "segment_auc": {},
+        }
+        if "market_segment" in df_eval.columns:
+            for seg in df_eval["market_segment"].unique():
+                idx = df_eval["market_segment"] == seg
+                if y_eval[idx].nunique() > 1:
+                    metrics["segment_auc"][str(seg)] = float(
+                        roc_auc_score(y_eval[idx], prob[idx])
+                    )
+        return metrics, prob
 
     def run(
         self,
         ref_df: pd.DataFrame,
         new_df: pd.DataFrame,
-        target_col: str = "is_canceled",
+        eval_df: pd.DataFrame | None = None,
+        target_col: str = TARGET,
     ) -> dict:
-        """Menjalankan alur lengkap monitoring dan retraining."""
-        # 1. Cek drift
+        """Menjalankan alur lengkap monitoring, retraining v2, evaluasi holdout, dan promosi."""
         drift_summary = self.detector.analyze_drift(ref_df, new_df, output_dir=self.reports_dir)
-        should_retrain, reason = self.policy.should_trigger_retraining(drift_summary)
+
+        ref_work = ref_df.copy()
+        new_work = new_df.copy()
+        if target_col not in ref_work.columns:
+            ref_work[target_col] = (ref_work["lead_time"] > 80).astype(int)
+        if target_col not in new_work.columns:
+            new_work[target_col] = (new_work["lead_time"] > 90).astype(int)
+
+        # Pastikan data evaluasi benar-benar terpisah dari data latih (cegah data leakage)
+        if eval_df is not None:
+            eval_work = eval_df.copy()
+            if target_col not in eval_work.columns:
+                eval_work[target_col] = (eval_work["lead_time"] > 90).astype(int)
+            new_train_df = new_work
+        else:
+            strat = new_work[target_col] if new_work[target_col].nunique() > 1 else None
+            new_train_df, eval_work = train_test_split(
+                new_work, test_size=0.25, random_state=42, stratify=strat
+            )
+
+        champion_model, champ_ver = self._load_champion_from_mlflow()
+        curr_f1, base_f1 = None, None
+        if champion_model is not None:
+            base_metrics, _ = self._evaluasi_model(champion_model, ref_work, target_col)
+            curr_metrics, _ = self._evaluasi_model(champion_model, new_work, target_col)
+            base_f1 = base_metrics["f1"]
+            curr_f1 = curr_metrics["f1"]
+            drift_summary["model_performance"] = {
+                "status": "ok",
+                "model_uri": f"models:/{NAMA_MODEL}@champion",
+                "champion_version": str(champ_ver),
+                "referensi": {
+                    "f1": round(base_metrics["f1"], 4),
+                    "roc_auc": round(base_metrics["auc"], 4),
+                    "precision": round(base_metrics["precision"], 4),
+                    "recall": round(base_metrics["recall"], 4),
+                    "n_samples": len(ref_work),
+                },
+                "batch_baru": {
+                    "f1": round(curr_metrics["f1"], 4),
+                    "roc_auc": round(curr_metrics["auc"], 4),
+                    "precision": round(curr_metrics["precision"], 4),
+                    "recall": round(curr_metrics["recall"], 4),
+                    "n_samples": len(new_work),
+                },
+                "f1_drop": round(base_metrics["f1"] - curr_metrics["f1"], 4),
+            }
+            with open(os.path.join(self.reports_dir, "drift_summary.json"), "w", encoding="utf-8") as f:
+                json.dump(drift_summary, f, indent=2)
+
+        should_retrain, reason = self.policy.should_trigger_retraining(
+            drift_summary, current_perf=curr_f1, baseline_perf=base_f1
+        )
 
         hasil_alur = {
             "drift_summary": drift_summary,
@@ -98,48 +245,20 @@ class AutomatedRetrainPipeline:
 
         print(f"[INFO] Retraining dipicu: {reason}")
 
-        # Pastikan kolom target ada
-        if target_col not in ref_df.columns:
-            # Bangkitkan target sintetis untuk pengujian simulasi
-            ref_df[target_col] = (ref_df["lead_time"] > 80).astype(int)
-        if target_col not in new_df.columns:
-            new_df[target_col] = (new_df["lead_time"] > 90).astype(int)
+        if champion_model is None:
+            champion_model = self.train_pipeline_model(ref_work, target_col=target_col, seed=42)
+            champ_ver = "local_v1"
 
-        # 2. Latih Model Champion (Baseline)
-        X_ref, enc = self.preprocess_data(ref_df)
-        y_ref = ref_df[target_col]
-        X_tr, _, y_tr, _ = train_test_split(X_ref, y_ref, test_size=0.25, random_state=42)
-        champion_model = self.train_model(X_tr, y_tr, seed=42)
+        # Latih Challenger (v2) pada gabungan data referensi + batch baru (tanpa eval_work)
+        combined_train_df = pd.concat([ref_work, new_train_df], ignore_index=True)
+        challenger_model = self.train_pipeline_model(
+            combined_train_df, target_col=target_col, seed=99
+        )
 
-        # 3. Latih Model Challenger (dengan data baru)
-        combined_df = pd.concat([ref_df, new_df], ignore_index=True)
-        X_comb, _ = self.preprocess_data(combined_df, encoder=enc)
-        y_comb = combined_df[target_col]
-        X_c_tr, _, y_c_tr, _ = train_test_split(X_comb, y_comb, test_size=0.25, random_state=99)
-        challenger_model = self.train_model(X_c_tr, y_c_tr, seed=99)
+        # Evaluasi Champion (v1) vs Challenger (v2) pada data holdout terpisah
+        champ_metrics, p_champ = self._evaluasi_model(champion_model, eval_work, target_col)
+        chall_metrics, p_chall = self._evaluasi_model(challenger_model, eval_work, target_col)
 
-        # 4. Evaluasi Performa pada Data Validasi Terbaru
-        X_test_new, _ = self.preprocess_data(new_df, encoder=enc)
-        y_test_new = new_df[target_col]
-
-        p_champ = champion_model.predict_proba(X_test_new)[:, 1]
-        p_chall = challenger_model.predict_proba(X_test_new)[:, 1]
-
-        auc_champ = float(roc_auc_score(y_test_new, p_champ))
-        auc_chall = float(roc_auc_score(y_test_new, p_chall))
-
-        champ_metrics = {"auc": auc_champ, "segment_auc": {}}
-        chall_metrics = {"auc": auc_chall, "segment_auc": {}}
-
-        # Evaluasi per segmen pasar jika tersedia
-        if "market_segment" in new_df.columns:
-            for seg in new_df["market_segment"].unique():
-                idx = new_df["market_segment"] == seg
-                if y_test_new[idx].nunique() > 1:
-                    champ_metrics["segment_auc"][str(seg)] = float(roc_auc_score(y_test_new[idx], p_champ[idx]))
-                    chall_metrics["segment_auc"][str(seg)] = float(roc_auc_score(y_test_new[idx], p_chall[idx]))
-
-        # 5. Keputusan Gerbang Promosi (Champion vs Challenger)
         promosi = self.policy.evaluate_promotion(
             champ_metrics,
             chall_metrics,
@@ -147,54 +266,74 @@ class AutomatedRetrainPipeline:
             p_chall,
             output_dir=self.reports_dir,
         )
+        mlflow_info = self._log_and_register_v2(
+            challenger_model, chall_metrics, promosi["layak_promosi"]
+        )
 
         hasil_alur["promosi"] = promosi
-        hasil_alur["champion_auc"] = auc_champ
-        hasil_alur["challenger_auc"] = auc_chall
+        hasil_alur["champion_version"] = champ_ver
+        hasil_alur["champion_f1"] = champ_metrics["f1"]
+        hasil_alur["champion_auc"] = champ_metrics["auc"]
+        hasil_alur["challenger_f1"] = chall_metrics["f1"]
+        hasil_alur["challenger_auc"] = chall_metrics["auc"]
+        hasil_alur["mlflow"] = mlflow_info
 
-        # 6. Simpan Model jika Layak Promosi
         if promosi["layak_promosi"]:
             champ_path = os.path.join(self.models_dir, "model_champion.joblib")
             joblib.dump(challenger_model, champ_path)
             receipt = {
                 "status": "PROMOTED",
                 "model_path": champ_path,
-                "auc_sebelum": auc_champ,
-                "auc_sesudah": auc_chall,
+                "f1_sebelum": round(champ_metrics["f1"], 4),
+                "f1_sesudah": round(chall_metrics["f1"], 4),
+                "auc_sebelum": round(champ_metrics["auc"], 4),
+                "auc_sesudah": round(chall_metrics["auc"], 4),
+                "mlflow": mlflow_info,
             }
             with open(os.path.join(self.reports_dir, "deployment_receipt.json"), "w", encoding="utf-8") as f:
                 json.dump(receipt, f, indent=2)
-            print(f"[SUCCESS] Model Challenger dipromosikan menjadi Champion baru di {champ_path}")
+            print(f"[SUCCESS] Model v2 dipromosikan menjadi @champion ({mlflow_info})")
         else:
-            print("[INFO] Model Champion lama dipertahankan.")
+            print("[INFO] Model Champion lama (v1) dipertahankan.")
 
         return hasil_alur
 
 
 def main():
     parser = argparse.ArgumentParser(description="Automated Retrain Pipeline (K7)")
-    parser.add_argument("--ref", default=None, help="Path ke data referensi CSV")
-    parser.add_argument("--curr", default=None, help="Path ke data batch baru CSV")
+    parser.add_argument("--ref", default="data/processed/train.csv", help="Path ke data referensi CSV")
+    parser.add_argument("--curr", default="data/processed/new_batch.csv", help="Path ke data batch baru CSV")
+    parser.add_argument("--holdout", default="data/processed/holdout.csv", help="Path ke data evaluasi akhir CSV")
     args = parser.parse_args()
 
     print("======================================================================")
     print("        MLOps Kelompok 9 - Automated Retraining Pipeline (K7)         ")
     print("======================================================================")
 
-    if args.ref and os.path.exists(args.ref) and args.curr and os.path.exists(args.curr):
-        ref_df = pd.read_csv(args.ref)
-        curr_df = pd.read_csv(args.curr)
-    else:
-        print("[*] Menggunakan data simulasi hotel untuk demonstrasi pipeline.")
-        ref_df = create_mock_data(n_samples=2000, drift=False, seed=42)
-        curr_df = create_mock_data(n_samples=2000, drift=True, seed=99)
+    for p in (args.ref, args.curr, args.holdout):
+        if not os.path.exists(p):
+            raise SystemExit(f"Data tidak ditemukan: {p}. Jalankan 'dvc pull' terlebih dahulu.")
+
+    ref_df = pd.read_csv(args.ref)
+    curr_df = pd.read_csv(args.curr)
+    holdout_df = pd.read_csv(args.holdout)
 
     pipeline = AutomatedRetrainPipeline()
-    hasil = pipeline.run(ref_df, curr_df)
-    print("\n[+] Hasil Eksekusi Pipeline:")
+    hasil = pipeline.run(ref_df, curr_df, eval_df=holdout_df)
+
+    print("\n[+] Hasil Eksekusi Pipeline K7:")
     print(f"    - Drift Terdeteksi : {hasil['drift_summary']['status']}")
     print(f"    - Retrain Dipicu   : {hasil['pemicu_retraining']}")
     if hasil["promosi"]:
+        print(
+            f"    - Champion (v1)    : F1 = {hasil['champion_f1']:.4f}, "
+            f"ROC-AUC = {hasil['champion_auc']:.4f}"
+        )
+        print(
+            f"    - Challenger (v2)  : F1 = {hasil['challenger_f1']:.4f}, "
+            f"ROC-AUC = {hasil['challenger_auc']:.4f}"
+        )
+        print(f"    - MLflow Registry  : {hasil.get('mlflow')}")
         print(f"    - Rekomendasi      : {hasil['promosi']['rekomendasi']}")
     print("======================================================================")
 
