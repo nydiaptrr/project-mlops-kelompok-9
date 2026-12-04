@@ -42,7 +42,7 @@ Detail tujuan model, data latih, metrik evaluasi, keterbatasan, dan risiko bias 
 - [x] K1 Data dan versioning
 - [x] K2 Experiment tracking
 - [x] K3 Model registry
-- [ ] K4 Serving dan Docker
+- [x] K4 Serving dan Docker
 - [x] K5 CI/CD
 - [x] K6 Monitoring (Data Drift Univariat KS/Chi2 & Multivariat Domain Classifier)
 - [x] K7 Retraining (Kebijakan Pemicu Retraining & Evaluasi Champion-Challenger)
@@ -68,15 +68,62 @@ python -m pip install --upgrade pyopenssl cryptography
 ## Cara Menjalankan Pengujian, Lint, dan Docker (K4 & K5)
 
 ```bash
-# 1. Menjalankan lint dan seluruh unit test
+# Lint
 ruff check .
-pytest -v
 
-# 2. Menjalankan layanan API menggunakan Docker Compose (setelah git clone & dvc pull)
-docker compose up --build
+# Seluruh unit test (CI=true: API memakai model tiruan, tanpa registry lokal)
+# Linux/macOS
+CI=true pytest -v
+# Windows CMD
+set CI=true && pytest -v
 ```
 
-Setelah container berjalan, API dapat diakses di `http://localhost:8000/health` dan dokumentasi interaktif di `http://localhost:8000/docs`.
+## Menjalankan API Model Serving (K4)
+
+API (FastAPI) memuat model dari MLflow Model Registry lewat alias, yaitu `models:/hotel-cancellation@champion`, sehingga versi model tidak ditulis langsung di kode. Berkas registry (`mlflow.db` dan `mlruns/`) tidak disimpan di Git, jadi dibuat dulu dari data dan pelatihan (K1 sampai K3):
+
+```bash
+git clone https://github.com/nydiaptrr/project-mlops-kelompok-9.git
+cd project-mlops-kelompok-9
+pip install -r requirements.txt
+dvc pull                         # ambil data (lihat bagian K1)
+dvc repro                        # validasi dan pembagian data
+python -m src.models.train       # eksperimen dan tuning (K2)
+python -m src.models.register    # daftarkan @champion dan @challenger (K3)
+docker compose up --build        # jalankan API di Docker (K4)
+```
+
+Folder proyek di-mount ke dalam container, sehingga container membaca `mlflow.db` dan `mlruns/` dari folder yang sama. Lokasi model di database MLflow tersimpan sebagai path komputer pembuatnya, jadi API mencari folder model di `mlruns/` berdasarkan model id dari alias `champion`.
+
+| Endpoint | Fungsi |
+| --- | --- |
+| `GET /health` | Status layanan, nama model, alias, dan versi model yang aktif |
+| `POST /predict` | Menerima data satu reservasi (JSON tervalidasi Pydantic) dan mengembalikan prediksi |
+| `GET /docs` | Dokumentasi interaktif (Swagger) |
+
+Setelah container berjalan, buka `http://localhost:8000/health` dan `http://localhost:8000/docs`. Contoh permintaan prediksi:
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"hotel": "Resort Hotel", "lead_time": 100, "arrival_date_month": "July",
+       "arrival_date_week_number": 27, "arrival_date_day_of_month": 10,
+       "stays_in_weekend_nights": 1, "stays_in_week_nights": 2, "adults": 2,
+       "children": 0, "babies": 0, "meal": "BB", "market_segment": "Online TA",
+       "distribution_channel": "TA/TO", "is_repeated_guest": 0,
+       "previous_cancellations": 0, "previous_bookings_not_canceled": 1,
+       "reserved_room_type": "A", "deposit_type": "No Deposit", "agent": 0,
+       "company": 0, "customer_type": "Transient", "adr": 100.0,
+       "total_of_special_requests": 1}'
+```
+
+Contoh respons:
+
+```json
+{"prediction": 0, "prediction_label": "Not Canceled", "model_name": "hotel-cancellation", "model_version": "1"}
+```
+
+Input yang tidak valid (kategori tidak dikenal, nilai di luar rentang, atau jumlah tamu nol) ditolak dengan kode 422. Setiap prediksi dicatat ke `api/prediction.log` (waktu, input, output, dan versi model) sebagai bahan pemantauan drift (K6).
 
 ## Cara Menjalankan Monitoring & Retraining (K6 & K7)
 
@@ -111,4 +158,5 @@ Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.
 
 Kode validasi, pembagian data, test data, dan pipeline DVC (K1) juga disusun dengan bantuan Claude (asisten AI).
 Kode K2 (experiment tracking) dan K3 (model registry) juga disusun dengan bantuan Claude (asisten AI).
+Kode K4 (FastAPI model serving dan Docker) juga disusun dengan bantuan Claude (asisten AI).
 Kode K6 (monitoring data drift) dan K7 (retraining dan evaluasi Champion–Challenger) disusun dengan bantuan Gemini (asisten AI).
