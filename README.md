@@ -111,3 +111,4 @@ Sebagian konfigurasi dan dokumentasi awal disusun dengan bantuan asisten AI.
 
 Kode validasi, pembagian data, test data, dan pipeline DVC (K1) juga disusun dengan bantuan Claude (asisten AI).
 Kode K2 (experiment tracking) dan K3 (model registry) juga disusun dengan bantuan Claude (asisten AI).
+Kode K6 (monitoring data drift) dan K7 (retraining dan evaluasi Champion–Challenger) disusun dengan bantuan Antigravity / Gemini (asisten AI).
